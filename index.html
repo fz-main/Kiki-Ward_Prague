@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kiki Ward Music Club - Praha</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;700&family=Orbitron:wght@400;700&display=swap');
+
+        :root {
+            --dark-bg: #0b0114; /* Deep cosmic purple/black */
+            --primary-gradient: linear-gradient(135deg, #ff00ff, #00ffff, #ffff00); /* Neon Magenta -> Cyan -> Yellow */
+            --secondary-gradient: linear-gradient(135deg, #00bcd4, #9c27b0); /* Cyan -> Purple */
+            --accent-pink: #ff00ff;
+            --accent-cyan: #00ffff;
+            --accent-yellow: #ffff00;
+            --text-light: #e0e0e0;
+            --text-muted: rgba(224, 224, 224, 0.7);
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --card-border: rgba(0, 255, 255, 0.2);
+            --hover-glow: rgba(255, 0, 255, 0.3);
+            --glitch-color1: #00ffff;
+            --glitch-color2: #ff00ff;
+        }
+
+        /* ===== GENERAL STYLES ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; overflow-x: hidden; }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--dark-bg);
+            color: var(--text-light);
+            line-height: 1.8;
+            overflow-x: hidden;
+        }
+        h1, h2, h3 { font-family: 'Orbitron', sans-serif; }
+        a { color: inherit; text-decoration: none; transition: color 0.3s ease; }
+        img { max-width: 100%; display: block; }
+        section { padding: 120px 5%; position: relative; overflow: hidden; }
+        .section-header { text-align: center; margin-bottom: 70px; }
+        .section-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3em; color: var(--accent-cyan); margin-bottom: 15px; text-transform: uppercase; }
+        .section-title { font-size: clamp(2.5rem, 7vw, 4.5rem); background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 20px; letter-spacing: 0.05em; }
+        .section-desc { font-size: 1rem; color: var(--text-muted); max-width: 600px; margin: 0 auto; }
+
+        /* ===== LOADER ===== */
+        #loader {
+            position: fixed; inset: 0; z-index: 9999;
+            background: var(--dark-bg);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 1s ease-out, transform 1s ease-out;
+        }
+        #loader.hidden { opacity: 0; transform: scale(0.8); visibility: hidden;}
+        .loader-name { font-family: 'Orbitron', sans-serif; font-size: clamp(3rem, 10vw, 7rem); font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 10px; text-shadow: 0 0 30px rgba(0, 255, 255, 0.5); animation: glitch-light 1.5s infinite ease-in-out; position: relative; }
+        .loader-tagline { font-size: clamp(1rem, 3vw, 1.3rem); color: var(--text-muted); letter-spacing: 0.2em; text-transform: uppercase; }
+        .loader-bar { width: 300px; height: 3px; background: rgba(255, 255, 255, 0.1); border-radius: 99px; overflow: hidden; margin-top: 40px; }
+        .loader-bar-fill { height: 100%; width: 0%; background: var(--secondary-gradient); animation: load 2.5s ease-out forwards; }
+        @keyframes load { 0% { width: 0%; } 100% { width: 100%; } }
+        @keyframes glitch-light { 0%, 100% { text-shadow: 0 0 10px var(--accent-cyan), 0 0 20px var(--accent-pink); } 33% { text-shadow: 0 0 15px var(--accent-yellow), 0 0 25px var(--accent-pink); } 66% { text-shadow: 0 0 20px var(--accent-cyan), 0 0 30px var(--accent-yellow); }}
+
+        /* ===== DYNAMIC CANVAS BACKGROUND ===== */
+        #bg-canvas {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+        }
+
+        /* ===== CUSTOM CURSOR ===== */
+        .cursor, .cursor-ring {
+            position: fixed; border-radius: 50%; pointer-events: none; z-index: 99999;
+            transform: translate(-50%, -50%);
+            mix-blend-mode: screen; /* Vibrant blend effect */
+        }
+        .cursor {
+            width: 15px; height: 15px; background-color: var(--accent-yellow);
+            box-shadow: 0 0 20px var(--accent-yellow); transition: width 0.2s ease, height 0.2s ease;
+        }
+        .cursor-ring {
+            width: 45px; height: 45px; border: 2px solid var(--accent-pink);
+            box-shadow: 0 0 25px var(--accent-pink); transition: width 0.3s ease, height 0.3s ease, border-color 0.3s ease;
+        }
+        .cursor-hovered { width: 30px !important; height: 30px !important; background: rgba(255, 255, 255, 0.1); box-shadow: 0 0 30px var(--accent-cyan); }
+        .cursor-ring-hovered { width: 70px !important; height: 70px !important; border-color: var(--accent-cyan) !important; box-shadow: 0 0 40px var(--accent-cyan); }
+        @media (max-width: 768px) { .cursor, .cursor-ring { display: none; } }
+
+        /* ===== NAVBAR ===== */
+        nav {
+            position: fixed; top: 0; left: 0; right: 0; height: 90px; z-index: 1000;
+            display: flex; align-items: center; justify-content: space-between; padding: 0 6%;
+            background: rgba(11, 1, 20, 0.7); backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(0, 255, 255, 0.1);
+            transition: background 0.3s ease, border-bottom 0.3s ease;
+        }
+        nav.scrolled { background: rgba(11, 1, 20, 0.95); border-bottom: 1px solid rgba(0, 255, 255, 0.2); }
+        .nav-logo { font-family: 'Orbitron', sans-serif; font-size: 2.2rem; font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 0.1em; text-shadow: 0 0 15px var(--accent-cyan); transition: filter 0.3s ease; }
+        .nav-logo:hover { filter: drop-shadow(0 0 25px var(--accent-pink)); }
+        .nav-links { display: flex; gap: 35px; list-style: none; }
+        .nav-links a { font-size: 1rem; font-weight: 500; letter-spacing: 0.1em; position: relative; padding-bottom: 5px; transition: color 0.3s ease; }
+        .nav-links a::after {
+            content: ''; position: absolute; bottom: 0; left: 0; width: 0; height: 2px; background: var(--accent-yellow);
+            box-shadow: 0 0 10px var(--accent-yellow); transition: width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .nav-links a:hover { color: #fff; }
+        .nav-links a:hover::after { width: 100%; }
+        .lang-switcher { display: flex; gap: 8px; }
+        .lang-btn {
+            background: none; border: 1px solid var(--card-border); color: var(--text-muted);
+            padding: 7px 13px; font-family: 'Montserrat', sans-serif; font-size: 0.8rem; font-weight: 700;
+            letter-spacing: 0.1em; text-transform: uppercase; border-radius: 5px; cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .lang-btn.active, .lang-btn:hover { background: var(--secondary-gradient); color: #fff; border-color: transparent; box-shadow: 0 0 15px rgba(147, 39, 143, 0.4); }
+        .burger { display: none; flex-direction: column; gap: 5px; cursor: pointer; padding: 10px; }
+        .burger span { width: 30px; height: 3px; background: var(--accent-cyan); border-radius: 3px; transition: all 0.3s ease; }
+        .burger.active span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+        .burger.active span:nth-child(2) { opacity: 0; }
+        .burger.active span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+        .mobile-menu {
+            position: fixed; top: 90px; left: 0; right: 0; background: rgba(11, 1, 20, 0.95); backdrop-filter: blur(20px);
+            z-index: 998; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 25px;
+            padding: 50px 0; max-height: 0; overflow: hidden; transition: max-height 0.5s ease-out;
+        }
+        .mobile-menu.open { max-height: 500px; }
+        .mobile-menu a { font-size: 1.8rem; font-weight: 700; color: var(--text-light); letter-spacing: 0.1em; }
+        .mobile-lang { margin-top: 20px; }
+        .mobile-lang .lang-btn { padding: 10px 20px; font-size: 0.9rem; }
+
+        /* ===== HERO SECTION ===== */
+        #hero {
+            min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center;
+            position: relative; padding-top: 90px; /* Account for navbar */
+        }
+        .hero-overlay {
+            position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(11, 1, 20, 0) 0%, rgba(11, 1, 20, 0.9) 80%); z-index: 1;
+        }
+        .hero-content { position: relative; z-index: 2; padding: 0 5%; }
+        .hero-title { font-size: clamp(4rem, 15vw, 12rem); font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 20px; letter-spacing: 0.1em; text-shadow: 0 0 50px rgba(255, 0, 255, 0.4); animation: title-glitch 1.5s infinite ease-in-out alternate; }
+        .hero-tagline { font-size: clamp(1.2rem, 3vw, 2rem); color: var(--text-muted); font-weight: 300; letter-spacing: 0.15em; margin-bottom: 50px; opacity: 0; animation: fade-in 1s ease-out 1s forwards; }
+        .hero-tagline span { color: var(--accent-yellow); font-weight: 500; }
+        .btn-main {
+            display: inline-block; padding: 18px 50px; background: var(--secondary-gradient); font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; border: none;
+            border-radius: 8px; cursor: pointer; box-shadow: 0 0 30px rgba(0, 212, 212, 0.4); transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative; overflow: hidden; z-index: 1; opacity: 0; animation: fade-in 1s ease-out 1.5s forwards;
+        }
+        .btn-main::before { /* Hover overlay */
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, var(--accent-pink), var(--accent-yellow));
+            opacity: 0; transition: opacity 0.4s ease; z-index: -1;
+        }
+        .btn-main:hover { transform: translateY(-5px) scale(1.03); box-shadow: 0 0 50px rgba(255, 0, 255, 0.6); }
+        .btn-main:hover::before { opacity: 1; }
+        @keyframes title-glitch {
+            0% { text-shadow: 0 0 10px var(--accent-cyan); }
+            50% { text-shadow: 0 0 20px var(--accent-pink); transform: skewX(-3deg); }
+            100% { text-shadow: 0 0 15px var(--accent-yellow); }
+        }
+        @keyframes fade-in { to { opacity: 1; } }
+
+        /* ===== ADVANTAGES SECTION ===== */
+        #advantages { background-color: #1a0025; } /* Slightly deeper purple */
+        .advantages-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px;
+        }
+        .adv-card {
+            background: var(--card-bg); border: 1px solid var(--card-border); padding: 40px 30px;
+            border-radius: 12px; text-align: center; position: relative; overflow: hidden; cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1); box-shadow: 0 5px 25px rgba(0,0,0,0.3);
+        }
+        .adv-card::before {
+            content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,0,255, 0.1), transparent);
+            opacity: 0; transition: opacity 0.4s ease; z-index: 0;
+        }
+        .adv-card:hover {
+            transform: translateY(-10px) scale(1.02); box-shadow: 0 15px 40px rgba(0,0,0,0.4), 0 0 40px var(--hover-glow);
+            border-color: rgba(0, 255, 255, 0.4);
+        }
+        .adv-card:hover::before { opacity: 1; }
+        .adv-icon { font-size: 3.5rem; margin-bottom: 20px; display: inline-block; transition: transform 0.5s ease; }
+        .adv-card:hover .adv-icon { transform: scale(1.2) rotate(15deg); }
+        .adv-title { font-family: 'Orbitron', sans-serif; font-size: 1.3rem; color: var(--text-light); margin-bottom: 15px; letter-spacing: 0.05em; }
+        .adv-text { font-size: 0.9rem; color: var(--text-muted); font-weight: 300; }
+
+        /* ===== SERVICES SECTION ===== */
+        #services { background: linear-gradient(180deg, var(--dark-bg) 0%, rgba(26, 0, 37, 0.5) 100%); }
+        .services-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 40px;
+        }
+        .service-card {
+            border-radius: 15px; overflow: hidden; position: relative; cursor: pointer;
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.4s ease;
+            box-shadow: 0px 10px 30px rgba(0,0,0,0.4);
+        }
+        .service-card:hover { transform: translateY(-12px) scale(1.01); box-shadow: 0px 25px 60px rgba(0,0,0,0.5); }
+        .service-img-container {
+            height: 300px; position: relative; display: flex; align-items: center; justify-content: center;
+            overflow: hidden; background: #1c0028; border-bottom: 1px solid var(--card-border);
+        }
+        .service-img-container img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease; }
+        .service-card:hover .service-img-container img { transform: scale(1.1); }
+        .service-icon-overlay { /* For the hero icons */
+            position: absolute; inset: 0; background: rgba(0, 0, 0, 0.3); z-index: 1;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .service-icon-main {
+            font-size: 5rem; position: relative; z-index: 2;
+            background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent;
+            opacity: 0.8; transition: transform 0.8s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.5s ease;
+        }
+        .service-card:hover .service-icon-main { transform: scale(1.1) rotate(5deg); opacity: 1; }
+        .service-info {
+            padding: 30px 25px; position: relative; background: rgba(11, 1, 20, 0.6);
+            backdrop-filter: blur(5px); height: 190px; display: flex; flex-direction: column; justify-content: center;
+        }
+        .service-category { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.25em; color: var(--accent-pink); text-transform: uppercase; margin-bottom: 10px; }
+        .service-title { font-family: 'Orbitron', sans-serif; font-size: 1.6rem; font-weight: 700; color: var(--text-light); margin-bottom: 12px; }
+        .service-desc { font-size: 0.9rem; color: var(--text-muted); font-weight: 300; margin-bottom: 15px; flex-grow: 1; }
+        .service-price-tag { font-size: 1rem; font-weight: 700; letter-spacing: 0.08em; color: var(--accent-cyan); }
+
+        /* ===== ASSORTMENT / MENU SECTION ===== */
+        #assortment { background-color: #0b0114; }
+        .menu-tabs {
+            display: flex; justify-content: center; gap: 15px; margin-bottom: 60px; flex-wrap: wrap;
+        }
+        .menu-tab {
+            background: none; border: 1px solid var(--card-border); color: var(--text-muted);
+            padding: 12px 30px; font-family: 'Orbitron', sans-serif; font-size: 0.9rem; font-weight: 700;
+            letter-spacing: 0.1em; text-transform: uppercase; border-radius: 6px; cursor: pointer;
+            transition: all 0.35s ease;
+        }
+        .menu-tab.active, .menu-tab:hover { background: var(--primary-gradient); border-color: transparent; color: #000; box-shadow: 0 0 20px rgba(255, 0, 255, 0.5); filter: brightness(1.1); }
+        .assortment-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 30px;
+        }
+        .menu-item-card {
+            background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px;
+            padding: 25px; position: relative; overflow: hidden; transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.4s ease;
+            display: flex; flex-direction: column;
+        }
+        .menu-item-card:hover { transform: translateY(-8px) scale(1.01); box-shadow: 0 15px 35px rgba(0,0,0,0.4), 0 0 30px var(--hover-glow); }
+        .menu-item-img { height: 200px; border-radius: 8px; overflow: hidden; margin-bottom: 20px; background: var(--dark-bg); display: flex; align-items: center; justify-content: center; }
+        .menu-item-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease; }
+        .menu-item-card:hover .menu-item-img img { transform: scale(1.1); }
+        .menu-item-name { font-family: 'Orbitron', sans-serif; font-size: 1.4rem; color: var(--text-light); margin-bottom: 10px; background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .menu-item-desc { font-size: 0.85rem; color: var(--text-muted); font-weight: 300; flex-grow: 1; margin-bottom: 15px; }
+        .menu-item-price { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.08em; color: var(--accent-yellow); }
+
+        /* ===== MAP SECTION ===== */
+        #map-section { padding-bottom: 0; background: linear-gradient(180deg, rgba(26, 0, 37, 0.5) 0%, var(--dark-bg) 100%); }
+        .map-wrapper {
+            position: relative; border-radius: 16px 16px 0 0; overflow: hidden;
+            border: 1px solid var(--card-border); box-shadow: 0 -15px 40px rgba(255, 0, 255, 0.15);
+        }
+        .map-iframe {
+            width: 100%; height: 500px; border: none; display: block;
+            filter: invert(0.9) hue-rotate(180deg) saturate(0.5) brightness(0.8); /* Dark Mode Map */
+        }
+        .map-info-bar {
+            padding: 30px 40px; background: rgba(11, 1, 20, 0.8); backdrop-filter: blur(10px);
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;
+            border-top: 1px solid var(--card-border); border-radius: 0 0 16px 16px;
+        }
+        .map-info-item { display: flex; align-items: center; gap: 15px; }
+        .map-info-icon { font-size: 1.6rem; background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .map-info-text strong { font-size: 1rem; color: var(--text-light); font-weight: 600; display: block; }
+        .map-info-text span { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+        /* ===== FOOTER ===== */
+        footer {
+            background-color: #000000; padding: 80px 5% 50px; text-align: center;
+            position: relative; border-top: 1px solid var(--card-border);
+        }
+        .footer-logo { font-family: 'Orbitron', sans-serif; font-size: 2.5rem; font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 25px; display: block; text-shadow: 0 0 20px var(--accent-cyan); }
+        .footer-tagline { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.3em; text-transform: uppercase; margin-bottom: 40px; }
+        .footer-socials { display: flex; justify-content: center; gap: 20px; margin-bottom: 50px; }
+        .social-btn {
+            width: 45px; height: 45px; border: 1px solid rgba(0, 255, 255, 0.15); border-radius: 10px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.3rem; color: var(--text-muted);
+            transition: all 0.35s ease;
+        }
+        .social-btn:hover { color: var(--accent-pink); border-color: var(--accent-pink); box-shadow: 0 0 25px rgba(255, 0, 255, 0.4); transform: translateY(-3px) scale(1.1); }
+        .footer-copy { font-size: 0.75rem; color: rgba(255, 255, 255, 0.2); letter-spacing: 0.1em; }
+
+    </style>
+</head>
+<body>
+
+    <!-- LOADER -->
+    <div id="loader">
+        <div class="loader-name">Kiki Ward</div>
+        <div class="loader-tagline">Prague's Music Hub</div>
+        <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+    </div>
+
+    <!-- CUSTOM CURSOR -->
+    <div class="cursor" id="cursor"></div>
+    <div class="cursor-ring" id="cursorRing"></div>
+
+    <!-- DYNAMIC CANVAS BACKGROUND -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- NAVBAR -->
+    <nav id="navbar">
+        <a href="#hero" class="nav-logo">KW</a>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="#hero" data-i18n="nav_home">Domů</a></li>
+            <li><a href="#advantages" data-i18n="nav_vibe">Vibe</a></li>
+            <li><a href="#services" data-i18n="nav_services">Služby</a></li>
+            <li><a href="#assortment" data-i18n="nav_menu">Menu</a></li>
+            <li><a href="#map-section" data-i18n="nav_contact">Kontakt</a></li>
+        </ul>
+        <div class="lang-switcher" id="langSwitcher">
+            <button class="lang-btn active" data-lang="cs">CS</button>
+            <button class="lang-btn" data-lang="en">EN</button>
+            <button class="lang-btn" data-lang="de">DE</button>
+            <button class="lang-btn" data-lang="ru">RU</button>
+        </div>
+        <div class="burger" id="burger"><span></span><span></span><span></span></div>
+    </nav>
+
+    <!-- MOBILE MENU -->
+    <div class="mobile-menu" id="mobileMenu">
+        <a href="#hero" data-i18n="nav_home">Domů</a>
+        <a href="#advantages" data-i18n="nav_vibe">Vibe</a>
+        <a href="#services" data-i18n="nav_services">Služby</a>
+        <a href="#assortment" data-i18n="nav_menu">Menu</a>
+        <a href="#map-section" data-i18n="nav_contact">Kontakt</a>
+        <div class="mobile-lang">
+            <button class="lang-btn active" data-lang="cs">CS</button>
+            <button class="lang-btn" data-lang="en">EN</button>
+            <button class="lang-btn" data-lang="de">DE</button>
+            <button class="lang-btn" data-lang="ru">RU</button>
+        </div>
+    </div>
+
+    <!-- HERO SECTION -->
+    <section id="hero">
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+            <h1 class="hero-title">Kiki Ward</h1>
+            <p class="hero-tagline" data-i18n="hero_tagline">Praha's Pulse: Music, Beats & Neon Nights</p>
+            <a href="#assortment" class="btn-main" data-i18n="hero_cta">Explore the Night</a>
+        </div>
+    </section>
+
+    <!-- ADVANTAGES SECTION -->
+    <section id="advantages">
+        <div class="section-header">
+            <div class="section-label" data-i18n="adv_label">The Kiki Ward Experience</div>
+            <h2 class="section-title" data-i18n="adv_title">Where Sound Meets Vision</h2>
+            <p class="section-desc" data-i18n="adv_desc">More than just a club, it's a sanctuary for music lovers and night owls.</p>
+        </div>
+        <div class="advantages-grid">
+            <div class="adv-card reveal">
+                <span class="adv-icon">🔊</span>
+                <div class="adv-title" data-i18n="adv1_t">Crystal Clear Sound</div>
+                <p class="adv-text" data-i18n="adv1_d">State-of-the-art sound system delivering unparalleled audio fidelity for every beat.</p>
+            </div>
+            <div class="adv-card reveal delay-1">
+                <span class="adv-icon">💡</span>
+                <div class="adv-title" data-i18n="adv2_t">Vibrant Atmosphere</div>
+                <p class="adv-text" data-i18n="adv2_d">Immersive lighting and dynamic visuals creating an electrifying ambiance.</p>
+            </div>
+            <div class="adv-card reveal delay-2">
+                <span class="adv-icon">DJ</span>
+                <div class="adv-title" data-i18n="adv3_t">Top DJs & Live Acts</div>
+                <p class="adv-text" data-i18n="adv3_d">Featuring Prague's finest DJs and exciting live music performances from various genres.</p>
+            </div>
+            <div class="adv-card reveal delay-3">
+                <span class="adv-icon">🍸</span>
+                <div class="adv-title" data-i18n="adv4_t">Crafted Cocktails</div>
+                <p class="adv-text" data-i18n="adv4_d">A curated menu of classic and signature cocktails, expertly mixed.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- SERVICES SECTION -->
+    <section id="services">
+        <div class="section-header">
+            <div class="section-label" data-i18n="serv_label">What We Offer</div>
+            <h2 class="section-title" data-i18n="serv_title">Your Ultimate Night Out</h2>
+            <p class="section-desc" data-i18n="serv_desc">From electrifying DJ sets to exclusive private parties.</p>
+        </div>
+        <div class="services-grid">
+            <div class="service-card reveal">
+                <div class="service-img-container">
+                    <img src="https://via.placeholder.com/400x300/8A2BE2/FFD700/?text=DJ+Nights" alt="DJ Night">
+                    <div class="service-icon-overlay"><span class="service-icon-main">🎧</span></div>
+                </div>
+                <div class="service-info">
+                    <div class="service-category" data-i18n="s1_cat">Music</div>
+                    <h3 class="service-title" data-i18n="s1_t">Headline DJ Sets</h3>
+                    <p class="service-desc" data-i18n="s1_d">Experience the best in house, techno, and electronic music every weekend.</p>
+                    <div class="service-price-tag" data-i18n="s1_price">Entry from 250 CZK</div>
+                </div>
+            </div>
+            <div class="service-card reveal delay-1">
+                <div class="service-img-container">
+                     <img src="https://via.placeholder.com/400x300/FF6347/FFF/?text=Live+Music" alt="Live Music">
+                    <div class="service-icon-overlay"><span class="service-icon-main">🎸</span></div>
+                </div>
+                <div class="service-info">
+                    <div class="service-category" data-i18n="s2_cat">Performance</div>
+                    <h3 class="service-title" data-i18n="s2_t">Live Music & Bands</h3>
+                    <p class="service-desc" data-i18n="s2_d">Discover emerging artists and bands performing across various genres.</p>
+                     <div class="service-price-tag" data-i18n="s2_price">Check Schedule</div>
+                </div>
+            </div>
+            <div class="service-card reveal delay-2">
+                <div class="service-img-container">
+                    <img src="https://via.placeholder.com/400x300/4682B4/FFD700/?text=Private+Events" alt="Private Event">
+                    <div class="service-icon-overlay"><span class="service-icon-main">🎉</span></div>
+                </div>
+                <div class="service-info">
+                    <div class="service-category" data-i18n="s3_cat">Events</div>
+                    <h3 class="service-title" data-i18n="s3_t">Exclusive Private Hire</h3>
+                    <p class="service-desc" data-i18n="s3_d">Host your corporate event, birthday, or celebration in our unique space.</p>
+                     <div class="service-price-tag" data-i18n="s3_price">On Request</div>
+                </div>
+            </div>
+            <div class="service-card reveal delay-3">
+                 <div class="service-img-container">
+                    <img src="https://via.placeholder.com/400x300/DA70D6/FFF/?text=Cocktail+Bar" alt="Cocktail Bar">
+                    <div class="service-icon-overlay"><span class="service-icon-main">🥂</span></div>
+                </div>
+                <div class="service-info">
+                    <div class="service-category" data-i18n="s4_cat">Drinks</div>
+                    <h3 class="service-title" data-i18n="s4_t">Signature Cocktail Bar</h3>
+                    <p class="service-desc" data-i18n="s4_d">Our skilled bartenders craft innovative and refreshing drinks.</p>
+                     <div class="service-price-tag" data-i18n="s4_price">Cocktails from 180 CZK</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ASSORTMENT / MENU SECTION -->
+    <section id="assortment">
+        <div class="section-header">
+            <div class="section-label" data-i18n="menu_label">Liquid Energy</div>
+            <h2 class="section-title" data-i18n="menu_title">The Bar Menu</h2>
+            <p class="section-desc" data-i18n="menu_desc">Fuel your night with our selection of drinks and light bites.</p>
+        </div>
+
+        <div class="menu-tabs" id="menuTabs">
+            <button class="menu-tab active" data-tab="cocktails" data-i18n="tab1">🥂 Cocktails</button>
+            <button class="menu-tab" data-tab="shots" data-i18n="tab2">⚡ Shots</button>
+            <button class="menu-tab" data-tab="beer" data-i18n="tab3">🍺 Beer</button>
+            <button class="menu-tab" data-tab="snacks" data-i18n="tab4">🍟 Snacks</button>
+        </div>
+
+        <div class="assortment-grid" id="cocktails" data-tab-content="cocktails">
+            <div class="menu-item-card reveal">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/ff00ff/ffffff/?text=Cosmic+Kiss" alt="Cosmic Kiss Cocktail"></div>
+                <div class="menu-item-name">Cosmic Kiss</div>
+                <p class="menu-item-desc" data-i18n="m1_d">Gin, elderflower liqueur, grapefruit juice, splash of soda, mint.</p>
+                <div class="menu-item-price">190 Kč</div>
+            </div>
+            <div class="menu-item-card reveal delay-1">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/00ffff/000000/?text=Neon+Dream" alt="Neon Dream Cocktail"></div>
+                <div class="menu-item-name">Neon Dream</div>
+                <p class="menu-item-desc" data-i18n="m2_d">Vodka, blue curaçao, pineapple juice, lime, served with a sugar rim.</p>
+                <div class="menu-item-price">180 Kč</div>
+            </div>
+            <div class="menu-item-card reveal delay-2">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/ffff00/000000/?text=Electric+Sunset" alt="Electric Sunset Cocktail"></div>
+                <div class="menu-item-name">Electric Sunset</div>
+                <p class="menu-item-desc" data-i18n="m3_d">Rum, passion fruit puree, orange juice, grenadine float.</p>
+                <div class="menu-item-price">190 Kč</div>
+            </div>
+            <div class="menu-item-card reveal delay-3">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/9c27b0/ffffff/?text=Purple+Haze" alt="Purple Haze Cocktail"></div>
+                <div class="menu-item-name">Purple Haze</div>
+                <p class="menu-item-desc" data-i18n="m4_d">Tequila, blackberry liqueur, lemon juice, simple syrup.</p>
+                <div class="menu-item-price">180 Kč</div>
+            </div>
+        </div>
+
+        <div class="assortment-grid" id="shots" data-tab-content="shots" style="display: none;">
+           <div class="menu-item-card reveal">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/ff00ff/ffffff/?text=Kamikaze" alt="Kamikaze Shot"></div>
+                <div class="menu-item-name">Kamikaze</div>
+                <p class="menu-item-desc" data-i18n="sh1_d">Vodka, triple sec, lime juice.</p>
+                <div class="menu-item-price">90 Kč</div>
+            </div>
+            <div class="menu-item-card reveal delay-1">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/00ffff/000000/?text=B-52" alt="B-52 Shot"></div>
+                <div class="menu-item-name">B-52</div>
+                <p class="menu-item-desc" data-i18n="sh2_d">Layered shot of coffee liqueur, irish cream, triple sec.</p>
+                <div class="menu-item-price">100 Kč</div>
+            </div>
+            <div class="menu-item-card reveal delay-2">
+               <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/ffff00/000000/?text=Lemon+Drop" alt="Lemon Drop Shot"></div>
+                <div class="menu-item-name">Lemon Drop</div>
+                <p class="menu-item-desc" data-i18n="sh3_d">Citron vodka served chilled with a sugar rim.</p>
+                <div class="menu-item-price">90 Kč</div>
+            </div>
+        </div>
+
+         <div class="assortment-grid" id="beer" data-tab-content="beer" style="display: none;">
+            <div class="menu-item-card reveal">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/808080/ffffff/?text=Local+Lager" alt="Local Lager"></div>
+                <div class="menu-item-name">Local Lager (Pilsner)</div>
+                <p class="menu-item-desc" data-i18n="b1_d">Refreshing classic Czech lager.</p>
+                <div class="menu-item-price">75 Kč</div>
+            </div>
+            <div class="menu-item-card reveal delay-1">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/A0522D/ffffff/?text=Craft+IPA" alt="Craft IPA"></div>
+                <div class="menu-item-name">Craft IPA</div>
+                <p class="menu-item-desc" data-i18n="b2_d">Hoppy and aromatic craft India Pale Ale.</p>
+                <div class="menu-item-price">95 Kč</div>
+            </div>
+             <div class="menu-item-card reveal delay-2">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/DAA520/000000/?text=Dark+Ale" alt="Dark Ale"></div>
+                <div class="menu-item-name">Dark Ale</div>
+                <p class="menu-item-desc" data-i18n="b3_d">Rich malt flavours with caramel notes.</p>
+                <div class="menu-item-price">85 Kč</div>
+            </div>
+        </div>
+
+         <div class="assortment-grid" id="snacks" data-tab-content="snacks" style="display: none;">
+            <div class="menu-item-card reveal">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/FFD700/000000/?text=Fries" alt="Fries"></div>
+                <div class="menu-item-name">Spiced Fries</div>
+                <p class="menu-item-desc" data-i18n="sn1_d">Crispy fries seasoned with our signature spice blend.</p>
+                <div class="menu-item-price">110 Kč</div>
+            </div>
+            <div class="menu-item-card reveal delay-1">
+                <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/8B4513/ffffff/?text=Nachos" alt="Nachos"></div>
+                <div class="menu-item-name">Party Nachos</div>
+                <p class="menu-item-desc" data-i18n="sn2_d">Loaded tortilla chips with cheese, salsa, and jalapeños.</p>
+                <div class="menu-item-price">150 Kč</div>
+            </div>
+             <div class="menu-item-card reveal delay-2">
+               <div class="menu-item-img"><img src="https://via.placeholder.com/300x200/6A5ACD/ffffff/?text=Olives" alt="Mixed Olives"></div>
+                <div class="menu-item-name">Marinated Olives</div>
+                <p class="menu-item-desc" data-i18n="sn3_d">A mix of Kalamata and green olives with herbs and garlic.</p>
+                <div class="menu-item-price">90 Kč</div>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- MAP SECTION -->
+    <section id="map-section">
+        <div class="section-header">
+            <div class="section-label" data-i18n="map_label">Find Your Frequency</div>
+            <h2 class="section-title" data-i18n="map_title">Visit Us</h2>
+            <p class="section-desc" data-i18n="map_desc">Located in the vibrant heart of Prague 8 - Libeň.</p>
+        </div>
+        <div class="map-wrapper reveal">
+            <!-- Use a non-SSL URL for the iframe if the main site is not HTTPS, or ensure compatibility -->
+            <iframe
+                class="map-iframe"
+                src="https://maps.google.com/maps?q=U%20Půj%C4%8Dovny%2010%2CPraha%208&t=m&z=16&output=embed&iwloc=&hl=cs"
+                allowfullscreen=""
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                title="Kiki Ward Music Club Location"></iframe>
+            <div class="map-info-bar">
+                <div class="map-info-item">
+                    <span class="map-info-icon">📍</span>
+                    <div class="map-info-text">
+                        <span data-i18n="info_addr">Address</span>
+                        <strong>U Půjčovny 10, Praha 8-Libeň</strong>
+                         <span style="font-size:0.7rem; color: var(--text-muted);">180 00 Praha, Czechia</span>
+                    </div>
+                </div>
+                <div class="map-info-item">
+                    <span class="map-info-icon">🕒</span>
+                    <div class="map-info-text">
+                        <span data-i18n="info_hours">Opening Hours</span>
+                        <strong data-i18n="info_hours_val">Thu-Sat: 20:00 – 04:00</strong>
+                    </div>
+                </div>
+                <div class="map-info-item">
+                    <span class="map-info-icon">📞</span>
+                    <div class="map-info-text">
+                        <span data-i18n="info_res">Reservations</span>
+                        <strong>+420 987 654 321</strong>
+                    </div>
+                </div>
+                 <div class="map-info-item">
+                    <span class="map-info-icon">✉️</span>
+                    <div class="map-info-text">
+                        <span data-i18n="info_email">Email</span>
+                        <strong>bookings@kikiward.cz</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+        <div class="footer-logo">KW</div>
+        <div class="footer-tagline" data-i18n="footer_tag">Prague's Premier Music Destination</div>
+        <div class="footer-socials">
+            <a href="#" class="social-btn" target="_blank" title="Instagram"><i class="fab fa-instagram"></i></a>
+            <a href="#" class="social-btn" target="_blank" title="Facebook"><i class="fab fa-facebook-f"></i></a>
+            <a href="#" class="social-btn" target="_blank" title="Soundcloud"><i class="fab fa-soundcloud"></i></a>
+             <a href="#" class="social-btn" target="_blank" title="Spotify"><i class="fab fa-spotify"></i></a>
+        </div>
+        <div class="footer-copy" data-i18n="footer_copy">© 2024 Kiki Ward Music Club. All rights reserved.</div>
+    </footer>
+     <!-- Font Awesome for social icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+
+    <script>
+        // ==================== TRANSLATIONS ====================
+        const translations = {
+          cs: {
+            nav_home: 'Domů', nav_vibe: 'Vibe', nav_services: 'Služby', nav_menu: 'Menu', nav_contact: 'Kontakt',
+            hero_tagline: 'Puls Prahy: Hudba, Beat a Neonové Noci', hero_cta: 'Objevte Noc',
+            adv_label: 'Zážitek Kiki Ward', adv_title: 'Kde Zvuk Potkává Vizi', adv_desc: 'Víc než jen klub, je to svatyně pro milovníky hudby a noční ptáky.',
+            adv1_t: 'Křišťálově Čistý Zvuk', adv1_d: 'Špičkový zvukový systém přinášející neuvěřitelnou věrnost zvuku pro každý beat.',
+            adv2_t: 'Živá Atmosféra', adv2_d: 'Pohlcující osvětlení a dynamické vizuály vytvářející elektrizující atmosféru.',
+            adv3_t: 'Top DJs & Live Akce', adv3_d: 'Představujeme nejlepší pražské DJs a vzrušující živá vystoupení z různých žánrů.',
+            adv4_t: 'Řemeslné Koktejly', adv4_d: 'Pečlivě sestavený menu klasických a signature koktejlů, mistrně namíchaných.',
+            serv_label: 'Co Nabízíme', serv_title: 'Vaše Dokonalá Večerní Zábava', serv_desc: 'Od elektrizujících DJ setů po exkluzivní soukromé večírky.',
+            s1_cat: 'Hudba', s1_t: 'Hlavní DJ Set', s1_d: 'Zažijte to nejlepší z house, techno a elektronické hudby každý víkend.', s1_price: 'Vstup od 250 Kč',
+            s2_cat: 'Vystoupení', s2_t: 'Živá Hudba & Kapely', s2_d: 'Objevte začínající umělce a kapely hrající různé žánry.', s2_price: 'Zkontrolujte program',
+            s3_cat: 'Události', s3_t: 'Exkluzivní Pronájem', s3_d: 'Uspořádejte firemní akci, oslavu narozenin nebo večírek v našem jedinečném prostoru.', s3_price: 'Na vyžádání',
+            s4_cat: 'Nápoje', s4_t: 'Signature Koktejlový Bar', s4_d: 'Naši zkušení barmani míchají inovativní a osvěžující nápoje.', s4_price: 'Koktejly od 180 Kč',
+            menu_label: 'Energetická Paleta', menu_title: 'Barové Menu', menu_desc: 'Nastartujte svou noc s naší nabídkou nápojů a lehkých pochutin.',
+            tab1: '🥂 Koktejly', tab2: '⚡ Panáky', tab3: '🍺 Pivo', tab4: '🍟 Svačiny',
+            m1_d: 'Gin, bezinkový likér, grapefruitový džus, kapka sody, máta.', m2_d: 'Vodka, blue curaçao, ananasový džus, limeta, s cukrovým okrajem.', m3_d: 'Rum, pyré z maracuji, pomerančový džus, grenadina.', m4_d: 'Tequila, ostružinový likér, citronová šťáva, cukrový sirup.',
+            sh1_d: 'Vodka, triple sec, limetková šťáva.', sh2_d: 'Vrstvený panák: kávový likér, irský krém, triple sec.', sh3_d: 'Citronová vodka podávaná chlazená s cukrovým okrajem.',
+            b1_d: 'Osvěžující klasický český ležák.', b2_d: 'Chmelový a aromatický řemeslný India Pale Ale.', b3_d: 'Bohatá sladová chuť s tóny karamelu.',
+            sn1_d: 'Křupavé hranolky s naší speciální směsí koření.', sn2_d: 'Tortilla chipsy se sýrem, salsou a jalapeños.', sn3_d: 'Směs Kalamata a zelených oliv s bylinkami a česnekem.',
+            map_label: 'Najděte Svoji Frekvenci', map_title: 'Navštivte Nás', map_desc: 'Nacházíme se v pulzujícím srdci Prahy 8 - Libeň.',
+            info_addr: 'Adresa', info_hours: 'Otevírací Doba', info_hours_val: 'Čt-So: 20:00 – 04:00',
+            info_res: 'Rezervace', info_email: 'Email',
+            footer_tag: 'Přední Hudební Místo Prahy', footer_copy: '© 2024 Kiki Ward Music Club. Všechna práva vyhrazena.'
+          },
+          en: {
+            nav_home: 'Home', nav_vibe: 'Vibe', nav_services: 'Services', nav_menu: 'Menu', nav_contact: 'Contact',
+            hero_tagline: 'Prague\'s Pulse: Music, Beats & Neon Nights', hero_cta: 'Explore the Night',
+            adv_label: 'The Kiki Ward Experience', adv_title: 'Where Sound Meets Vision', adv_desc: 'More than just a club, it\'s a sanctuary for music lovers and night owls.',
+            adv1_t: 'Crystal Clear Sound', adv1_d: 'State-of-the-art sound system delivering unparalleled audio fidelity for every beat.',
+            adv2_t: 'Vibrant Atmosphere', adv2_d: 'Immersive lighting and dynamic visuals creating an electrifying ambiance.',
+            adv3_t: 'Top DJs & Live Acts', adv3_d: 'Featuring Prague\'s finest DJs and exciting live music performances from various genres.',
+            adv4_t: 'Crafted Cocktails', adv4_d: 'A curated menu of classic and signature cocktails, expertly mixed.',
+            serv_label: 'What We Offer', serv_title: 'Your Ultimate Night Out', serv_desc: 'From electrifying DJ sets to exclusive private parties.',
+            s1_cat: 'Music', s1_t: 'Headline DJ Sets', s1_d: 'Experience the best in house, techno, and electronic music every weekend.', s1_price: 'Entry from 250 CZK',
+            s2_cat: 'Performance', s2_t: 'Live Music & Bands', s2_d: 'Discover emerging artists and bands performing across various genres.', s2_price: 'Check Schedule',
+            s3_cat: 'Events', s3_t: 'Exclusive Private Hire', s3_d: 'Host your corporate event, birthday, or celebration in our unique space.', s3_price: 'On Request',
+            s4_cat: 'Drinks', s4_t: 'Signature Cocktail Bar', s4_d: 'Our skilled bartenders craft innovative and refreshing drinks.', s4_price: 'Cocktails from 180 CZK',
+            menu_label: 'Liquid Energy', menu_title: 'The Bar Menu', menu_desc: 'Fuel your night with our selection of drinks and light bites.',
+            tab1: '🥂 Cocktails', tab2: '⚡ Shots', tab3: '🍺 Beer', tab4: '🍟 Snacks',
+            m1_d: 'Gin, elderflower liqueur, grapefruit juice, splash of soda, mint.', m2_d: 'Vodka, blue curaçao, pineapple juice, lime, served with a sugar rim.', m3_d: 'Rum, passion fruit puree, orange juice, grenadine float.', m4_d: 'Tequila, blackberry liqueur, lemon juice, simple syrup.',
+            sh1_d: 'Vodka, triple sec, lime juice.', sh2_d: 'Layered shot of coffee liqueur, Irish cream, triple sec.', sh3_d: 'Lemon vodka served chilled with a sugar rim.',
+            b1_d: 'Refreshing classic Czech lager.', b2_d: 'Hoppy and aromatic craft India Pale Ale.', b3_d: 'Rich malt flavours with caramel notes.',
+            sn1_d: 'Crispy fries seasoned with our signature spice blend.', sn2_d: 'Loaded tortilla chips with cheese, salsa, and jalapeños.', sn3_d: 'A mix of Kalamata and green olives with herbs and garlic.',
+            map_label: 'Find Your Frequency', map_title: 'Visit Us', map_desc: 'Located in the vibrant heart of Prague 8 - Libeň.',
+            info_addr: 'Address', info_hours: 'Opening Hours', info_hours_val: 'Thu-Sat: 20:00 – 04:00',
+            info_res: 'Reservations', info_email: 'Email',
+            footer_tag: 'Prague\'s Premier Music Destination', footer_copy: '© 2024 Kiki Ward Music Club. All rights reserved.'
+          },
+          de: {
+            nav_home: 'Start', nav_vibe: 'Vibe', nav_services: 'Services', nav_menu: 'Menü', nav_contact: 'Kontakt',
+            hero_tagline: 'Prags Puls: Musik, Beats & Neon Nächte', hero_cta: 'Entdecke die Nacht',
+            adv_label: 'Das Kiki Ward Erlebnis', adv_title: 'Wo Klang auf Vision trifft', adv_desc: 'Mehr als nur ein Club, es ist ein Zufluchtsort für Musikliebhaber und Nachtschwärmer.',
+            adv1_t: 'Kristallklarer Sound', adv1_d: 'Modernste Soundanlage für unvergleichliche Klangtreue bei jedem Beat.',
+            adv2_t: 'Lebendige Atmosphäre', adv2_d: 'Immersive Beleuchtung und dynamische Visuals schaffen ein elektrisierendes Ambiente.',
+            adv3_t: 'Top DJs & Live Acts', adv3_d: 'Mit Prags besten DJs und aufregenden Live-Musik-Performances verschiedenster Genres.',
+            adv4_t: 'Handgemachte Cocktails', adv4_d: 'Ein kuratiertes Menü klassischer und Signature-Cocktails, meisterhaft gemixt.',
+            serv_label: 'Unser Angebot', serv_title: 'Ihr Ultimativer Abend', serv_desc: 'Von elektrisierenden DJ-Sets bis hin zu exklusiven privaten Partys.',
+            s1_cat: 'Musik', s1_t: 'Headline DJ Sets', s1_d: 'Erleben Sie das Beste aus House, Techno und elektronischer Musik jedes Wochenende.', s1_price: 'Eintritt ab 250 CZK',
+            s2_cat: 'Performance', s2_t: 'Live-Musik & Bands', s2_d: 'Entdecken Sie aufstrebende Künstler und Bands verschiedener Genres.', s2_price: 'Termine prüfen',
+            s3_cat: 'Events', s3_t: 'Exklusive Anmietung', s3_d: 'Veranstalten Sie Ihr Firmenevent, Geburtstag oder Ihre Feier in unserem einzigartigen Raum.', s3_price: 'Auf Anfrage',
+            s4_cat: 'Getränke', s4_t: 'Signature Cocktail Bar', s4_d: 'Unsere erfahrenen Barkeeper kreieren innovative und erfrischende Drinks.', s4_price: 'Cocktails ab 180 CZK',
+            menu_label: 'Flüssige Energie', menu_title: 'Die Bar-Karte', menu_desc: 'Tanken Sie neue Energie mit unserer Auswahl an Getränken und leichten Snacks.',
+            tab1: '🥂 Cocktails', tab2: '⚡ Shots', tab3: '🍺 Bier', tab4: '🍟 Snacks',
+            m1_d: 'Gin, Holunderblütenlikör, Grapefruitsaft, ein Spritzer Soda, Minze.', m2_d: 'Wodka, Blue Curaçao, Ananassaft, Limette, mit Zuckerrand.', m3_d: 'Rum, Maracujapüree, Orangensaft, Grenadine-Fluss.', m4_d: 'Tequila, Brombeerlikör, Zitronensaft, Zuckersirup.',
+            sh1_d: 'Wodka, Triple Sec, Limettensaft.', sh2_d: 'Geschichteter Shot: Kaffeelikör, Irish Cream, Triple Sec.', sh3_d: 'Zitronen-Wodka, gekühlt serviert mit Zuckerrand.',
+            b1_d: 'Erfrischendes klassisches tschechisches Lager.', b2_d: 'Hopfenreiches und aromatisches Craft India Pale Ale.', b3_d: 'Reiche Malzaromen mit Karamellnoten.',
+            sn1_d: 'Knusprige Pommes Frites mit unserer Signature-Gewürzmischung.', sn2_d: 'Überbackene Tortilla-Chips mit Käse, Salsa und Jalapeños.', sn3_d: 'Eine Mischung aus Kalamata- und grünen Oliven mit Kräutern und Knoblauch.',
+            map_label: 'Finden Sie Ihre Frequenz', map_title: 'Besuchen Sie Uns', map_desc: 'Im pulsierenden Herzen von Prag 8 - Libeň.',
+            info_addr: 'Adresse', info_hours: 'Öffnungszeiten', info_hours_val: 'Do-Sa: 20:00 – 04:00',
+            info_res: 'Reservierungen', info_email: 'E-Mail',
+            footer_tag: 'Prags Führende Musikdestination', footer_copy: '© 2024 Kiki Ward Music Club. Alle Rechte vorbehalten.'
+          },
+          ru: {
+            nav_home: 'Главная', nav_vibe: 'Атмосфера', nav_services: 'Услуги', nav_menu: 'Меню', nav_contact: 'Контакты',
+            hero_tagline: 'Пульс Праги: Музыка, Бит и Неоновые Ночи', hero_cta: 'Исследуй Ночь',
+            adv_label: 'Опыт Kiki Ward', adv_title: 'Где Звук Встречает Видение', adv_desc: 'Больше, чем просто клуб, это убежище для любителей музыки и полуночников.',
+            adv1_t: 'Кристально Чистый Звук', adv1_d: 'Современная звуковая система, обеспечивающая непревзойденную точность воспроизведения каждого бита.',
+            adv2_t: 'Яркая Атмосфера', adv2_d: 'Погружающие световые эффекты и динамичные визуализации создают электризующую атмосферу.',
+            adv3_t: 'Лучшие Диджеи и Лайв-Выступления', adv3_d: 'Выступления лучших пражских диджеев и захватывающие музыкальные шоу разных жанров.',
+            adv4_t: 'Авторские Коктейли', adv4_d: 'Кураторское меню классических и фирменных коктейлей, искусно смешанных.',
+            serv_label: 'Что Мы Предлагаем', serv_title: 'Ваш Идеальный Вечер', serv_desc: 'От электризующих сетов диджеев до эксклюзивных частных вечеринок.',
+            s1_cat: 'Музыка', s1_t: 'Хедлайнерские DJ-сеты', s1_d: 'Наслаждайтесь лучшим хаусом, техно и электронной музыкой каждые выходные.', s1_price: 'Вход от 250 Kč',
+            s2_cat: 'Выступления', s2_t: 'Живая Музыка и Группы', s2_d: 'Откройте для себя новых артистов и группы, играющих в разных жанрах.', s2_price: 'Проверьте расписание',
+            s3_cat: 'Мероприятия', s3_t: 'Эксклюзивная Аренда', s3_d: 'Проведите корпоративное мероприятие, день рождения или вечеринку в нашем уникальном пространстве.', s3_price: 'По запросу',
+            s4_cat: 'Напитки', s4_t: 'Авторский Коктейльный Бар', s4_d: 'Наши опытные бармены создают инновационные и освежающие напитки.', s4_price: 'Коктейли от 180 Kč',
+            menu_label: 'Энергия в Жидкости', menu_title: 'Барное Меню', menu_desc: 'Зарядите свою ночь нашим выбором напитков и легких закусок.',
+            tab1: '🥂 Коктейли', tab2: '⚡ Шоты', tab3: '🍺 Пиво', tab4: '🍟 Закуски',
+            m1_d: 'Джин, ликер из бузины, грейпфрутовый сок, немного содовой, мята.', m2_d: 'Водка, блю кюрасао, ананасовый сок, лайм, с сахарным ободком.', m3_d: 'Ром, пюре из маракуйи, апельсиновый сок, гренадин.', m4_d: 'Текила, ежевичный ликер, лимонный сок, сахарный сироп.',
+            sh1_d: 'Водка, трипл сек, сок лайма.', sh2_d: 'Слоистый шот: кофейный ликер, ирландский крем, трипл сек.', sh3_d: 'Лимонная водка, охлажденная, с сахарным ободком.',
+            b1_d: 'Освежающий классический чешский лагер.', b2_d: 'Хмельной и ароматный крафтовый IPA.', b3_d: 'Насыщенный солодовый вкус с нотками карамели.',
+            sn1_d: 'Хрустящая картошка фри с нашей фирменной смесью специй.', sn2_d: 'Фирменные начос с сыром, сальсой и халапеньо.', sn3_d: 'Смесь оливок Каламата и зеленых оливок с травами и чесноком.',
+            map_label: 'Найди Свою Частоту', map_title: 'Посетите Нас', map_desc: 'Расположены в оживленном сердце Праги 8 - Либень.',
+            info_addr: 'Адрес', info_hours: 'Часы работы', info_hours_val: 'Чт-Сб: 20:00 – 04:00',
+            info_res: 'Бронирование', info_email: 'Email',
+            footer_tag: 'Главное Музыкальное Место Праги', footer_copy: '© 2024 Kiki Ward Music Club. Все права защищены.'
+          }
+        };
+
+        let currentLang = 'cs'; // Default language
+
+        function setLang(lang) {
+          currentLang = lang;
+          const t = translations[lang];
+          document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (t && t[key] !== undefined) {
+              el.textContent = t[key];
+            }
+          });
+          document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-lang') === lang);
+          });
+          document.querySelectorAll('.mobile-lang .lang-btn').forEach(btn => {
+             btn.classList.toggle('active', btn.getAttribute('data-lang') === lang);
+          });
+        }
+
+        // ==================== LOADER ANIMATION ====================
+        window.addEventListener('load', () => {
+          const loader = document.getElementById('loader');
+          loader.classList.add('hidden');
+          setTimeout(() => loader.remove(), 1500);
+        });
+
+        // ==================== DYNAMIC CANVAS BACKGROUND ====================
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let W, H, particles = [];
+        const particleColors = ['#ffffff', '#00ffff', '#ff00ff', '#ffff00', '#ff6347']; // White, Cyan, Magenta, Yellow, Tomato Red
+
+        function resizeCanvas() {
+          W = canvas.width = window.innerWidth;
+          H = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+          constructor() {
+            this.reset();
+          }
+          reset() {
+            this.x = Math.random() * W;
+            this.y = Math.random() * H;
+            this.vx = (Math.random() - 0.5) * 0.4; // Slightly faster movement
+            this.vy = (Math.random() - 0.5) * 0.4;
+            this.radius = Math.random() * 2 + 0.5;
+            this.color = particleColors[Math.floor(Math.random() * particleColors.length)];
+            this.alpha = Math.random() * 0.4 + 0.1;
+          }
+          update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) {
+              this.reset();
+            }
+          }
+          draw() {
+            ctx.save();
+            ctx.globalAlpha = this.alpha;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = this.color;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        for (let i = 0; i < 100; i++) particles.push(new Particle()); // More particles for a richer background
+
+        function animateCanvas() {
+          ctx.clearRect(0, 0, W, H);
+          particles.forEach(p => {
+            p.update();
+            p.draw();
+          });
+
+          // Draw connections
+          for (let i = 0; i < particles.length; i++) {
+            for (let j = i + 1; j < particles.length; j++) {
+              const dx = particles[i].x - particles[j].x;
+              const dy = particles[i].y - particles[j].y;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < 100) { // Connect nearby particles
+                ctx.save();
+                ctx.globalAlpha = (1 - dist / 100) * 0.04; // Fainter connections
+                ctx.strokeStyle = 'rgba(255, 0, 255, 0.3)'; // Magenta connection line
+                ctx.lineWidth = 0.5;
+                ctx.beginPath();
+                ctx.moveTo(particles[i].x, particles[i].y);
+                ctx.lineTo(particles[j].x, particles[j].y);
+                ctx.stroke();
+                ctx.restore();
+              }
+            }
+          }
+          requestAnimationFrame(animateCanvas);
+        }
+        animateCanvas();
+
+        // ==================== NAVBAR SCROLL ANIMATION ====================
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+          navbar.classList.toggle('scrolled', window.scrollY > 50);
+        });
+
+        // ==================== BURGER MENU ====================
+        const burger = document.getElementById('burger');
+        const mobileMenu = document.getElementById('mobileMenu');
+        burger.addEventListener('click', () => {
+          burger.classList.toggle('active');
+          mobileMenu.style.maxHeight = mobileMenu.style.maxHeight === '500px' ? '0px' : '500px';
+        });
+
+        // ==================== MENU TABS ====================
+        const menuTabs = document.querySelectorAll('.menu-tab');
+        const tabContents = document.querySelectorAll('[data-tab-content]');
+
+        menuTabs.forEach(tab => {
+          tab.addEventListener('click', () => {
+            menuTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            const targetTab = tab.getAttribute('data-tab');
+            tabContents.forEach(content => { content.style.display = content.getAttribute('data-tab-content') === targetTab ? 'grid' : 'none'; });
+            // Re-trigger reveal animations
+            document.querySelectorAll('.reveal').forEach(el => el.classList.remove('visible'));
+            setTimeout(() => { document.querySelectorAll('.reveal').forEach(el => observer.observe(el)); }, 100);
+          });
+        });
+
+        // ==================== SCROLL REVEAL ANIMATION ====================
+        const observerOptions = { threshold: 0.1, rootMargin: '0px 0px -50px 0px' };
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('visible');
+              let delay = 0;
+              if (entry.target.classList.contains('delay-1')) delay = 0.1;
+              else if (entry.target.classList.contains('delay-2')) delay = 0.2;
+              else if (entry.target.classList.contains('delay-3')) delay = 0.3;
+              if (delay > 0) { entry.target.style.transitionDelay = `${delay}s`; }
+            }
+          });
+        }, observerOptions);
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+        // ==================== CUSTOM CURSOR ====================
+        const cursor = document.getElementById('cursor');
+        const cursorRing = document.getElementById('cursorRing');
+        let mouseX = 0, mouseY = 0, ringX = 0, ringY = 0;
+
+        document.addEventListener('mousemove', e => {
+          mouseX = e.clientX;
+          mouseY = e.clientY;
+        });
+
+        function animateCursor() {
+          ringX += (mouseX - ringX) * 0.12;
+          ringY += (mouseY - ringY) * 0.12;
+          cursor.style.left = mouseX + 'px';
+          cursor.style.top = mouseY + 'px';
+          cursorRing.style.left = ringX + 'px';
+          cursorRing.style.top = ringY + 'px';
+          requestAnimationFrame(animateCursor);
+        }
+        animateCursor();
+
+        const hoverElements = document.querySelectorAll('a, button, .adv-card, .service-card, .menu-item-card, .social-btn, .burger');
+        hoverElements.forEach(el => {
+          el.addEventListener('mouseenter', () => {
+            cursor.classList.add('cursor-hovered');
+            cursorRing.classList.add('cursor-ring-hovered');
+          });
+          el.addEventListener('mouseleave', () => {
+            cursor.classList.remove('cursor-hovered');
+            cursorRing.classList.remove('cursor-ring-hovered');
+          });
+        });
+
+        // ==================== INITIALIZATION ====================
+        setLang('cs'); // Set initial language
+        document.querySelectorAll('.lang-switcher .lang-btn, .mobile-lang .lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const lang = btn.getAttribute('data-lang');
+                setLang(lang);
+            });
+        });
+         document.querySelectorAll('.reveal.visible').forEach(el => el.classList.add('visible')); // Initial visible elements
+
+    </script>
+</body>
+</html>
